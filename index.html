@@ -149,6 +149,7 @@ body.clp #ctl{flex:none}body.clp #panel{display:none}
 .quick-size span{font-weight:800;color:var(--primary)}
 .quick-history{display:flex;gap:5px;flex:none}
 .quick-history button{width:40px;padding:6px;font-size:19px}
+#trashBtn{color:#111!important;background:#eef1ef!important;border:1px solid #d8ded9}#trashBtn.ready{color:#fff!important;background:#d92332!important;border-color:#d92332;box-shadow:0 0 0 3px #d9233226}#trashBtn:disabled{opacity:.65;cursor:default}
 .sticker-grid,.emoji-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin-top:10px}
 .sticker-grid button,.emoji-grid button{background:#f4faf6;color:#263d30;border:1px solid #e2eee6;border-radius:12px;min-height:52px;padding:4px;font-size:27px}
 .sticker-grid button{font-size:31px;background:linear-gradient(145deg,#fff,#f0f8f2)}
@@ -249,7 +250,7 @@ html[data-theme-mode="dark"] .ly{background:#111827;border-color:#475569}html[da
   <div class="quickbar" id="quickbar">
    <button class="l quick-cards" onclick="setTab('hist')">📚 السجل</button>
    <button class="l quick-size" id="sizeBtn" onclick="openSizeDialog()">📐 المقاس <span id="sizeLabel">افتراضي</span></button>
-   <div class="quick-history"><button class="l" id="undoBtn" onclick="undoEdit()" title="تراجع">↶</button><button class="l" id="redoBtn" onclick="redoEdit()" title="إعادة">↷</button></div>
+   <div class="quick-history"><button class="l" id="undoBtn" onclick="undoEdit()" title="تراجع">↶</button><button class="l" id="redoBtn" onclick="redoEdit()" title="إعادة">↷</button><button class="l" id="trashBtn" onclick="deleteLayer()" title="حدد عنصراً أولاً" aria-label="حذف العنصر المحدد" disabled>🗑️</button></div>
   </div>
  </div>
  <div id="ctl">
@@ -1427,7 +1428,8 @@ function redoEdit(){if(!redoStack.length)return;undoStack.push(JSON.stringify(st
 function addFreeText(){snapEdit();st.layers=st.layers||[];st.layers.push({id:'el'+Date.now(),type:'text',text:'اكتب النص هنا',x:st.tpl?((TP[st.tpl].W||1754)/2):877,y:260,size:58,rot:0,color:autoInk(),font:st.font,bold:true});selLayer=st.layers.length-1;renderElementPanel();schedule();persist()}
 function duplicateDesign(){snapEdit();st=JSON.parse(JSON.stringify(st));st.copyId='copy-'+Date.now();st.layers=(st.layers||[]).map(o=>({...o,id:'el'+Date.now()+Math.random(),x:(o.x||0)+24,y:(o.y||0)+24}));selLayer=null;saveDesign('نسخة - '+baseName());toast('تم إنشاء نسخة مستقلة')}
 function duplicateTemplate(){snapEdit();st.copyId='template-copy-'+Date.now();st.layers=(st.layers||[]).map(o=>({...o,id:'el'+Date.now()+Math.random()}));st.vals=JSON.parse(JSON.stringify(st.vals||{}));saveDesign('نسخة قالب - '+baseName());toast('تم تكرار القالب وحفظ نسخة')}
-function renderElementPanel(){renderLayerList();const p=$('elementPanel'),o=selLayer==null?null:st.layers[selLayer];if(o&&o.type==='stamp'){renderStampPanel(p,o);return}if(o&&o.type==='shape'){renderShapePanel(p,o);return}if(o&&o.type==='qr'){renderQrPanel(p,o);return}if(!o){p.innerHTML='<div class="edit-hint">حدد نصاً أو صورة حرة للتحكم في الحجم والدوران والموقع. النصوص الأصلية تُعدّل بالضغط عليها في المعاينة.</div>';return}
+function updateTrashButton(){const b=$('trashBtn');if(!b)return;const ready=selLayer!==null&&!!(st.layers&&st.layers[selLayer]);b.disabled=!ready;b.classList.toggle('ready',ready);b.title=ready?'حذف العنصر المحدد':'حدد عنصراً أولاً';}
+function renderElementPanel(){updateTrashButton();renderLayerList();const p=$('elementPanel'),o=selLayer==null?null:st.layers[selLayer];if(o&&o.type==='stamp'){renderStampPanel(p,o);return}if(o&&o.type==='shape'){renderShapePanel(p,o);return}if(o&&o.type==='qr'){renderQrPanel(p,o);return}if(!o){p.innerHTML='<div class="edit-hint">حدد نصاً أو صورة حرة للتحكم في الحجم والدوران والموقع. النصوص الأصلية تُعدّل بالضغط عليها في المعاينة.</div>';return}
  p.innerHTML=`<b>${o.type==='text'?'تحرير النص الحر':'تحرير الصورة الحرة'}</b>
  ${o.type==='text'?`<label>النص</label><textarea id="elText">${esc(o.text)}</textarea><label>لون النص</label><input type="color" id="elColor" value="${o.color||'#111111'}"><label>حد حول النص لتحسين الظهور: <span id="stLbl">${o.stroke||0}</span></label><input type="range" id="elStroke" min="0" max="20" value="${o.stroke||0}"><label>لون الحد</label><input type="color" id="elStrokeCol" value="${o.strokeColor||'#ffffff'}"><label>الخط</label><select id="elFont">${FONTS.map(f=>`<option value="${esc(f[0])}">${esc(f[1])}</option>`).join('')}</select>`:`<label>عرض الصورة</label><input type="range" id="elWidth" min="40" max="1000" value="${o.w||240}"><label>ارتفاع الصورة</label><input type="range" id="elHeight" min="40" max="1000" value="${o.h||180}">`}
  <label>الحجم ${o.type==='text'?'(الخط)':'(العرض)'}</label><input type="range" id="elSize" min="12" max="${o.type==='text'?300:1000}" value="${o.size||o.w||58}">
@@ -3336,7 +3338,7 @@ function initDrawer(){document.querySelectorAll('.acc').forEach(s=>{const k=s.da
 
 /* ===== التشغيل ===== */
 (function init(){buildThemeChoices();applyTheme(localStorage.getItem('dc_theme')||'emerald');chooseLanguage('ar');const s=lsGet('dc_state');if(s&&typeof s==='object'){st=Object.assign(defSt(),s);st.th=Object.assign({},PAL[0],st.th);st.layers=st.layers||[];if(!TP[st.tpl])st.tpl='cert'}
- syncCtl();buildTps();buildForm();drawSaved();renderElementPanel();buildStickerGrid();buildEmojiPicker();buildPhotoFrames();buildContactIcons();buildStampGrid();initSignUi();initDrawer();initExportUi();initBatchUi();initShapesUi();renderLayerList();refreshUndo();paint();loadFont().then(schedule);
+ syncCtl();buildTps();buildForm();drawSaved();renderElementPanel();updateTrashButton();buildStickerGrid();buildEmojiPicker();buildPhotoFrames();buildContactIcons();buildStampGrid();initSignUi();initDrawer();initExportUi();initBatchUi();initShapesUi();renderLayerList();refreshUndo();paint();loadFont().then(schedule);
  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(schedule)})();
 
 /* تموج عند الضغط */
